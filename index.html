@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Armário e Fiado</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#8a2f62">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone-192.png">
+<style>
+:root{--bg:#faf6f4;--card:#fff;--tx:#2b1f27;--mu:#75656f;--ac:#8a2f62;--on:#fff;--ln:#e6dbe1;--al:#a5470f;--ok:#1f6b45;--dv:#c0141c}
+@media(prefers-color-scheme:dark){:root{--bg:#17121a;--card:#221b25;--tx:#f1e8ee;--mu:#b3a3ae;--ac:#e58cbb;--on:#2b0f1f;--ln:#3a2f3e;--al:#f0a367;--ok:#7fd0a4;--dv:#ff6b6b}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:17px/1.4 system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:14px 14px 120px}h1{font-size:22px;margin:4px 0 2px}h2{font-size:17px;margin:20px 0 8px}
+.mu{color:var(--mu);font-size:14px}.al{color:var(--al);font-weight:600}.ok{color:var(--ok)}.x{text-decoration:line-through;opacity:.6}.sel{border:2px solid var(--ac);font-weight:700}.f{display:flex;flex-wrap:wrap;gap:6px}.f>button{flex:1}textarea{width:100%;min-height:160px;font:inherit}.dv{color:var(--dv)}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:14px;padding:12px;margin:8px 0}
+.row{display:flex;gap:10px;justify-content:space-between;align-items:center}.row>*{min-width:0}.row>span:first-child{flex:1;text-align:left;overflow-wrap:anywhere}.row>b{flex-shrink:0;white-space:nowrap}
+button,.btn,input,select{font:inherit;color:inherit;border-radius:12px;border:1px solid var(--ln);background:var(--card);padding:12px;min-height:48px}
+input,select{width:100%;margin:4px 0}
+button,.btn{cursor:pointer;text-decoration:none;display:inline-block;text-align:center}
+.p{background:var(--ac);color:var(--on);border-color:var(--ac);font-weight:700}
+.big{width:100%;font-size:22px;padding:22px;margin:6px 0}.w{width:100%;margin:4px 0}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--ln);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;border-radius:0;font-size:17px;padding:10px 4px 14px;min-height:76px}nav button span{display:block;font-size:26px;line-height:1.3}nav button.on{color:var(--ac);font-weight:700}
+:root{--az:#12408c;--azt:#fff;--vd:#1f6b45;--vdt:#fff}
+@media(prefers-color-scheme:dark){:root{--az:#8fb4ff;--azt:#0b1c3d;--vd:#7fd0a4;--vdt:#08301d}}
+.sel,nav button.on{background:var(--az);color:var(--azt);border-color:var(--az);font-weight:700}
+.vd{background:var(--vd);color:var(--vdt);border-color:var(--vd);font-weight:700}
+button:active,.btn:active{filter:brightness(.7);transform:scale(.97)}
+#av{position:fixed;left:10px;right:10px;bottom:calc(90px + env(safe-area-inset-bottom));z-index:5;max-width:620px;margin:auto;padding:16px;border-radius:14px;font-weight:700;box-shadow:0 4px 18px #0006}
+#av.bom{background:var(--vd);color:var(--vdt)}#av.ruim{background:#ffb347;color:#2b1600}
+#conf{position:fixed;inset:0;z-index:10;background:#000a;display:flex;align-items:center;justify-content:center;padding:14px;overflow:auto}#conf .card{width:100%;max-width:420px;max-height:100%;overflow:auto}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<div id="leitor" hidden></div>
+<nav id="nav"></nav>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script>
+firebase.initializeApp({apiKey:"AIzaSyAq2W7gCh_ET6pasYu3FgWnkmUVrqyWcXE",authDomain:"armario-e-fiado.firebaseapp.com",projectId:"armario-e-fiado",storageBucket:"armario-e-fiado.firebasestorage.app",messagingSenderId:"1049277442400",appId:"1:1049277442400:web:4251df322295e7b67a5605"});
+const banco=firebase.firestore();banco.settings({ignoreUndefinedProperties:true,merge:true});
+const SERVIDOR={source:'server'};
+const KEY='armario-fiado-v1',KEY2='armario-fiado-v2';
+const iso=d=>new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+const hoje=()=>iso(new Date());
+const days=s=>Math.round((new Date(s+'T12:00')-new Date(hoje()+'T12:00'))/864e5);
+const br=s=>s.split('-').reverse().join('/');
+const mmaa=s=>s.slice(5,7)+'/'+s.slice(0,4);
+const hora=t=>new Date(t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+const $=c=>(c/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=s=>{s=String(s).trim();if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');return Math.round(Number(s)*100)};
+const el=id=>document.getElementById(id);
+const novoId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const MARCAS=['Natura','Avon','Boticário','Eudora','Outra'];
+const marcas=(id,v)=>`<select id="${id}" aria-label="Marca">${MARCAS.map(m=>`<option ${m===v?'selected':''}>${m}</option>`).join('')}</select>`;
+const mesAno=(id,v)=>{const y=new Date().getFullYear(),vm=v?v.slice(5,7):'',vy=v?+v.slice(0,4):0,anos=[...Array(12)].map((_,i)=>y-2+i);if(vy&&!anos.includes(vy))anos.unshift(vy);
+return`<div class="g"><select id="${id}m" aria-label="Mês da validade"><option value="">Mês</option>${[...Array(12)].map((_,i)=>String(i+1).padStart(2,'0')).map(m=>`<option ${m===vm?'selected':''}>${m}</option>`).join('')}</select><select id="${id}a" aria-label="Ano da validade"><option value="">Ano</option>${anos.map(a=>`<option ${a===vy?'selected':''}>${a}</option>`).join('')}</select></div>`};
+const lerMA=id=>{const m=el(id+'m').value,a=el(id+'a').value;return m&&a?iso(new Date(+a,+m,0,12)):''};
+const fone=t=>{let d=String(t).replace(/\D/g,'');if(d.startsWith('55')&&d.length>11)d=d.slice(2);return d.length===10||d.length===11?d:''};
+
+/* ---------- registro único de lançamentos ---------- */
+const vazio=()=>({prod:[],cli:[]});
+const EX=['2000000000017','2000000000024','2000000000031','2000000000048'];
+const limpa=b=>{b=b&&b.prod&&b.cli?b:vazio();b.prod=b.prod.filter(p=>!EX.includes(p.c));b.cli=b.cli.filter(c=>!((c.id===1||c.id===2)&&String(c.n).startsWith('Cliente Exemplo')));return b};
+const ler=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
+let base,ops;{const g=ler(KEY2);if(g){base=g.base;ops=g.ops}else{base=limpa(ler(KEY));ops=[]}}
+let S=vazio(),desfeitos=new Set();
+const gravaLocal=()=>{try{localStorage.setItem(KEY2,JSON.stringify({base,ops}));return true}catch(e){return false}};
+function muda(p,val,d){let l=p.l.find(x=>x.val===val);if(!l){if(d<=0)return d;p.l.push(l={q:0,val})}const n=l.q+d;l.q=Math.max(0,n);p.l=p.l.filter(x=>x.q>0);return Math.min(0,n)}
+function fifo(p,q){const out=[];p.l.sort((a,b)=>a.val.localeCompare(b.val));for(const l of p.l){const x=Math.min(l.q,q);if(x){out.push({val:l.val,q:x});l.q-=x;q-=x}}p.l=p.l.filter(l=>l.q>0);return out}
+function calcula(){S=JSON.parse(JSON.stringify(base));desfeitos=new Set(ops.filter(o=>o.k==='desfaz').map(o=>o.ref));
+for(const c of S.cli){c.id=String(c.id);c.mov=c.mov.map((m,i)=>({...m,ref:'b:'+c.id+':'+i})).filter(m=>!desfeitos.has(m.ref))}
+const P=c=>S.prod.find(p=>p.c===c),C=i=>S.cli.find(c=>c.id===String(i));
+for(const o of [...ops].sort((a,b)=>a.t-b.t||(b.k==='cli')-(a.k==='cli')||a.id.localeCompare(b.id))){if(desfeitos.has(o.id))continue;const d=iso(new Date(o.t));
+if(o.k==='entrada'){let p=P(o.c);if(!p&&o.novo)S.prod.push(p={c:o.c,...o.novo,l:[]});if(p)muda(p,o.val,o.q)}
+else if(o.k==='saida'){const p=P(o.c);if(p)fifo(p,o.q)}
+else if(o.k==='edit'){const p=P(o.c);if(p){Object.assign(p,o.campos);for(const x of o.deltas)muda(p,x.val,x.d)}}
+else if(o.k==='delprod')S.prod=S.prod.filter(p=>p.c!==o.c);
+else if(o.k==='cli'){if(!C(o.cli))S.cli.push({id:o.cli,n:o.n,f:o.f,mov:[]})}
+else if(o.k==='fone'){const c=C(o.cli);if(c)c.f=o.f}
+else if(o.k==='delcli')S.cli=S.cli.filter(c=>c.id!==o.cli);
+else if(o.k==='venda'){for(const i of o.itens){const p=P(i.c);if(!p)continue;let falta=0;for(const l of i.lotes)falta-=muda(p,l.val,-l.q);if(falta)fifo(p,falta)}
+const c=!o.pago&&o.cli&&C(o.cli);if(c)c.mov.push({t:'c',v:o.v,d,o:o.itens.map(i=>i.q+' × '+i.n).join(', '),ref:o.id})}
+else if(o.k==='pag'){const c=C(o.cli);if(c)c.mov.push({t:'p',v:o.v,d,ref:o.id})}
+else if(o.k==='saldo'){const c=C(o.cli);if(c)c.mov.push({t:'c',s:1,v:o.v,d,o:'Saldo anterior do caderno',ref:o.id})}}}
+
+/* ---------- nuvem: cada lançamento é um documento, nada é sobrescrito ---------- */
+let col=null,pronto=false,status='',fila=Promise.resolve();
+const marca=t=>{status=t;const e=el('st');if(e)e.textContent=t};
+const pendentes=()=>ops.filter(o=>o.pend);
+function envia(){if(!col){marca(gravaLocal()?'⚠️ Salvo só neste aparelho':'⚠️ NÃO foi salvo');return}
+marca('Salvando…');fila=fila.then(async()=>{for(const o of pendentes()){const {pend,...d}=o;await col.doc(o.id).set(d);delete o.pend;gravaLocal()}marca('✅ Salvo na nuvem')}).catch(()=>marca(gravaLocal()?'⚠️ Salvo só neste aparelho. Será enviado depois.':'⚠️ NÃO foi salvo'))}
+function lanca(o){const t=Math.max(Date.now(),...ops.map(x=>x.t+1));ops.push({id:novoId(),t,...o,pend:true});calcula();gravaLocal();envia()}
+async function carregar(){try{
+const limite=new Promise((_,no)=>setTimeout(()=>no(new Error('tempo')),10000));
+await Promise.race([limite,(async()=>{const est=banco.collection('loja').doc('estado'),snap=await est.get(SERVIDOR),lista=est.collection('ops');
+const nuvem=[];let ult=0;for(;;){const q=await lista.where('t','>',ult).orderBy('t').limit(1000).get(SERVIDOR);q.docs.forEach(x=>nuvem.push({...x.data()}));if(q.docs.length<1000)break;ult=nuvem[nuvem.length-1].t}
+if(snap.exists)base=limpa(JSON.parse(snap.data().json));else if(base.prod.length||base.cli.length)await est.set({json:JSON.stringify(base)});
+const ids=new Set(nuvem.map(o=>o.id));ops=nuvem.concat(ops.filter(o=>!ids.has(o.id)));col=lista;
+calcula();gravaLocal();if(pendentes().length)envia();else marca('✅ Dados da nuvem carregados')})()]);
+}catch(e){col=null;if(e&&e.code==='permission-denied')return semAcesso();marca('⚠️ Sem nuvem agora: salvando só neste aparelho')}
+calcula();pronto=true;render()}
+
+/* ---------- telas ---------- */
+let tela='home',cart=[],cid='',sel=null,code='',msg='',edit=false,ordem='az',filtro='tudo',histCli=null;
+const stock=p=>p.l.reduce((a,l)=>a+l.q,0);
+const bal=c=>c.mov.reduce((a,m)=>a+(m.t==='c'?m.v:-m.v),0);
+const soma_=(c,f)=>c.mov.filter(f).reduce((a,m)=>a+m.v,0);
+const comprou=c=>soma_(c,m=>m.t==='c'&&!m.s&&m.o!=='Saldo anterior do caderno');
+const anterior=c=>soma_(c,m=>m.t==='c'&&(m.s||m.o==='Saldo anterior do caderno'));
+const pagou=c=>soma_(c,m=>m.t==='p');
+const lastPay=c=>c.mov.filter(m=>m.t==='p').map(m=>m.d).sort().pop();
+const idle=c=>-days(lastPay(c)||c.mov.filter(m=>m.t==='c').map(m=>m.d).sort()[0]||hoje());
+const quando=n=>n<=0?'hoje':n===1?'ontem':'há '+n+' dias';
+const ultimo=c=>{const d=lastPay(c);return d?'pagou '+$(soma_(c,m=>m.t==='p'&&m.d===d))+' '+quando(idle(c)):'nenhum pagamento ainda'};
+const situacao=c=>{const b=bal(c);return b>0?`<b class="dv">Deve ${$(b)}</b>`:b<0?`<b class="ok">Crédito ${$(-b)}</b>`:'<b class="ok">Em dia</b>'};
+const C=i=>S.cli.find(c=>c.id===String(i));
+const ordena=l=>[...l].sort(ordem==='tempo'?(a,b)=>idle(b)-idle(a):ordem==='valor'?(a,b)=>bal(b)-bal(a):(a,b)=>a.n.localeCompare(b.n,'pt-BR'));
+const opc=id=>{const t=el(id).value.trim();return t?money(t):0};
+const dec=c=>c?(c/100).toFixed(2).replace('.',','):'';
+const soma=()=>cart.reduce((a,i)=>a+(i.v||0)*i.q,0);
+function preco(k,t){const v=money(t);cart[k].v=v>0?v:0;el('tot').textContent='Total: '+$(soma())}
+const caixaAviso=(t,tipo)=>`<div id="av" class="${tipo}" role="status" onclick="msg='';this.remove()">${tipo==='bom'?'✅':'⚠️'} ${esc(t)} <span>✕</span></div>`;
+const tipoMsg=t=>/^(Não|Produto não|Lendo)/.test(t)?'ruim':'bom';
+function aviso(t){const e=el('av');if(e)e.remove();app.insertAdjacentHTML('beforeend',caixaAviso(t,'ruim'))}
+const clientes=()=>`<select id="cli" onchange="cid=this.value"><option value="">Escolha a cliente</option>${[...S.cli].sort((a,b)=>a.n.localeCompare(b.n,'pt-BR')).map(c=>`<option value="${esc(c.id)}" ${c.id===cid?'selected':''}>${esc(c.n)} (${$(bal(c))})</option>`).join('')}</select>`;
+const RASC='armario-rascunho';let rasc=ler(RASC)||{};
+const guarda=()=>{try{localStorage.setItem(RASC,JSON.stringify(rasc))}catch(e){}};
+const campo=(id,extra)=>`<input id="${id}" ${extra} value="${esc(rasc[id]||'')}" oninput="rasc.${id}=this.value;guarda()">`;
+const formCli=()=>`<button class="w ${rasc.aberto?'sel':''}" aria-expanded="${!!rasc.aberto}" onclick="rasc.aberto=!rasc.aberto;guarda();this.classList.toggle('sel');this.setAttribute('aria-expanded',rasc.aberto);this.nextElementSibling.hidden=!rasc.aberto">➕ Nova cliente</button><div class="card" ${rasc.aberto?'':'hidden'}>${campo('nova','placeholder="Nome"')}${campo('novafone','type="tel" placeholder="Telefone com DDD (opcional)"')}${campo('novosaldo','inputmode="decimal" placeholder="Já devia no caderno (opcional)"')}<button class="w p" onclick="novaCli()">Cadastrar cliente</button></div>`;
+const scan=()=>`<div class="card"><input id="cod" inputmode="numeric" placeholder="Código de barras" onkeydown="if(event.key==='Enter')lido(this.value)">
+<div class="g"><button onclick="lido(cod.value)">OK</button><label class="btn p">📷 Fotografar<input type="file" accept="image/*" capture="environment" hidden onchange="foto(this.files[0])"></label></div>
+${tela==='vender'&&S.prod.some(p=>stock(p))?'<div class="mu">Ou toque no produto:</div>'+S.prod.filter(p=>stock(p)).sort(az).map(p=>`<button class="w" onclick="lido('${esc(p.c)}')">${esc(p.n)} · ${stock(p)} un.</button>`).join(''):''}</div>`;
+async function foto(f){if(!f)return;msg='Lendo a foto…';render();
+try{let r;if('BarcodeDetector'in window){try{r=(await new BarcodeDetector().detect(await createImageBitmap(f)))[0]?.rawValue}catch(e){}}
+if(!r)r=await new Html5Qrcode('leitor').scanFile(f,false);msg='';lido(r)}
+catch(e){msg='Não consegui ler. Tente de novo, com o código reto, perto e sem reflexo, ou digite os números.';render()}}
+function lido(c){edit=false;c=String(c).replace(/[^0-9A-Za-z-]/g,'');msg='';if(!c)return;const p=S.prod.find(x=>x.c===c);code=c;
+if(tela==='vender'){if(!p)msg='Produto não cadastrado. Dê a entrada dele no Estoque.';else{const i=cart.find(x=>x.c===c);if((i?i.q:0)>=stock(p))msg='Não há mais unidades desse produto no estoque.';else i?i.q++:cart.push({c,q:1,v:p.v})}}
+else sel=c;render()}
+function confere(html,cor,sim){if(el('conf'))return;const d=document.createElement('div');d.id='conf';d.setAttribute('role','dialog');d.innerHTML=`<div class="card">${html}<p>Confirma?</p><button class="big ${cor}">Sim, confirmar</button><button class="w">Voltar e corrigir</button></div>`;
+const [ok,nao]=d.querySelectorAll('button');nao.onclick=()=>d.remove();ok.onclick=()=>{d.remove();trava=Date.now()+700;sim()};document.body.append(d)}
+function vender(pago){if(!cart.length)return aviso('Adicione um produto.');
+const c=C(cid);if(!pago&&!c)return aviso('Escolha a cliente para vender fiado.');
+if(cart.some(i=>!(i.v>0)))return aviso('Informe o preço de venda de cada produto.');
+const quem=pago?'Venda paga na hora':c.n+' vai levar no fiado';
+confere(`<b>${esc(quem)}</b><br>${cart.map(i=>i.q+' × '+esc(S.prod.find(x=>x.c===i.c).n)+' ('+$(i.v)+')').join('<br>')}<h1>${$(soma())}</h1>`,pago?'vd':'p',()=>gravaVenda(pago,c))}
+function gravaVenda(pago,c){const copia=JSON.parse(JSON.stringify(S.prod));let total=0;
+const itens=cart.map(i=>{const p=copia.find(x=>x.c===i.c);total+=i.v*i.q;return{c:i.c,n:p.n,q:i.q,v:i.v,lotes:fifo(p,i.q)}});
+lanca({k:'venda',cli:c?c.id:null,nome:c?c.n:'',v:total,pago,itens});
+cart=[];cid='';tela='home';msg='Venda de '+$(total)+(pago?' paga na hora.':' lançada no fiado.');render()}
+function novaCli(){const n=el('nova').value.trim(),tf=el('novafone').value.trim(),v=opc('novosaldo');
+if(!n)return aviso('Informe o nome.');if(tf&&!fone(tf))return aviso('Digite o telefone com DDD.');if(!(v>=0))return aviso('Confira o valor do caderno.');
+const id=novoId();lanca({k:'cli',cli:id,n,nome:n,f:fone(tf)});rasc={};guarda();if(v)lanca({k:'saldo',cli:id,nome:n,v});cid=id;if(tela==='clientes'){sel=id;tela='cliente';msg='Cliente cadastrada.'}else msg='';render()}
+function saldoAnterior(){const c=C(sel),v=opc('sa');if(!(v>0))return aviso('Digite o valor que ela já devia.');lanca({k:'saldo',cli:c.id,nome:c.n,v});msg='Saldo anterior lançado.';render()}
+function receber(){const c=C(cid),v=money(valor.value);
+if(!c||!(v>0))return aviso('Escolha a cliente e digite um valor válido.');
+if(v>bal(c))return aviso('O valor é maior que a dívida ('+$(bal(c))+').');
+confere(`<b>${esc(c.n)} vai pagar</b><h1>${$(v)}</h1>Vai ficar devendo ${$(bal(c)-v)}`,'vd',()=>gravaPag(c,v))}
+function gravaPag(c,v){lanca({k:'pag',cli:c.id,nome:c.n,v});cid='';sel=c.id;tela='cliente';const f=C(sel);msg='Recebido '+$(v)+'. Falta '+$(bal(f))+'.';render()}
+function salvarFone(){const c=C(sel),t=el('tel').value.trim(),f=fone(t);if(t&&!f)return aviso('Digite o telefone com DDD.');lanca({k:'fone',cli:c.id,nome:c.n,f});msg=f?'Telefone salvo.':'Telefone apagado.';render()}
+function entrada(){const q=Number(eq.value),val=lerMA('ev'),p=S.prod.find(x=>x.c===sel);let novo;
+if(!Number.isInteger(q)||q<1||!val)return aviso('Informe quantidade, mês e ano da validade.');
+if(!p){const v=opc('ep'),custo=opc('ec');if(!en.value.trim())return aviso('Informe o nome do produto novo.');if(!(v>=0)||!(custo>=0))return aviso('Confira os preços ou deixe em branco.');novo={n:en.value.trim(),m:em.value,v,custo}}
+lanca({k:'entrada',c:sel,q,val,novo,nome:p?p.n:novo.n});sel=null;msg='Entrada registrada.';render()}
+function salvar(){const p=S.prod.find(x=>x.c===sel),n=el('xn').value.trim(),v=opc('xp'),custo=opc('xc');
+if(!n)return aviso('Informe o nome.');if(!(v>=0)||!(custo>=0))return aviso('Confira os preços ou deixe em branco.');
+const deltas=[],mud=[];for(let k=0;k<p.l.length;k++){const q=Number(el('xq'+k).value),val=lerMA('xv'+k),o=p.l[k];if(!Number.isInteger(q)||q<0||!val)return aviso('Confira a quantidade e a validade.');
+if(val.slice(0,7)===o.val.slice(0,7)){if(q!==o.q){deltas.push({val:o.val,d:q-o.q});mud.push(`quantidade ${o.q} → ${q} (${mmaa(o.val)})`)}}
+else{deltas.push({val:o.val,d:-o.q},{val,d:q});mud.push(`validade ${mmaa(o.val)} → ${mmaa(val)}, ${q} un.`)}}
+const campos={n,m:el('xm').value,v,custo};
+if(n!==p.n)mud.push('nome: '+p.n+' → '+n);if(campos.m!==p.m)mud.push('marca: '+campos.m);if(v!==(p.v||0))mud.push(`venda ${$(p.v||0)} → ${$(v)}`);if(custo!==(p.custo||0))mud.push(`pagou ${$(p.custo||0)} → ${$(custo)}`);
+if(mud.length)lanca({k:'edit',c:sel,nome:n,campos,deltas,mud:mud.join('; ')});edit=false;msg=mud.length?'Alterações salvas.':'Nada mudou.';render()}
+function baixa(m){const p=S.prod.find(x=>x.c===sel);if(!p||!stock(p))return;lanca({k:'saida',c:sel,q:1,motivo:m,nome:p.n});msg='Baixa de 1 unidade ('+m+').';render()}
+function apagarCli(){const c=C(sel);lanca({k:'delcli',cli:c.id,nome:c.n,v:bal(c)});cid='';go('clientes');msg='Cliente apagada.';render()}
+function apagarProd(){const p=S.prod.find(x=>x.c===sel);lanca({k:'delprod',c:p.c,nome:p.n});go('estoque');msg='Produto apagado.';render()}
+function desfazer(ref){if(desfeitos.has(ref))return;const h=linhas().find(l=>l.ref===ref);lanca({k:'desfaz',ref,nome:h?h.txt:''});msg='Lançamento desfeito.';render()}
+const botaoApagar=(rotulo,av,fn)=>`<button class="w dv" onclick="this.hidden=true;this.nextElementSibling.hidden=false">🗑️ ${rotulo}</button><div class="card" hidden><p class="dv"><b>${av}</b></p><div class="g"><button onclick="render()">Cancelar</button><button class="dv" onclick="${fn}()">Sim, apagar</button></div></div>`;
+const botaoDesfaz=(ref,efeito)=>`<button class="w" onclick="this.hidden=true;this.nextElementSibling.hidden=false">↩️ Desfazer</button><div hidden><p><b>${efeito}</b></p><div class="g"><button onclick="render()">Cancelar</button><button class="dv" onclick="desfazer('${esc(ref)}')">Sim, desfazer</button></div></div>`;
+
+/* ---------- histórico ---------- */
+function linhas(){const out=[];
+for(const c of base.cli)c.mov.forEach((m,i)=>{const ref='b:'+c.id+':'+i;out.push({ref,cli:String(c.id),t:+new Date(m.d+'T00:00'),semHora:1,g:m.t==='p'?'pag':'venda',txt:(m.t==='p'?'Pagamento de ':'Venda fiado de ')+$(m.v)+' · '+c.n,det:m.o||'',x:desfeitos.has(ref),efeito:m.t==='p'?'O valor volta a ser dívida.':'A dívida sai. O estoque não volta (registro antigo).'})});
+for(const o of ops){const l={ref:o.id,cli:o.cli,t:o.t,x:desfeitos.has(o.id),det:'',g:'outro'};
+if(o.k==='venda'){l.g='venda';l.txt=(o.pago?'Venda paga na hora de ':'Venda fiado de ')+$(o.v)+(o.nome?' · '+o.nome:'');l.det=o.itens.map(i=>i.q+' × '+i.n).join(', ');l.efeito=(o.pago?'':'A dívida sai. ')+'Os produtos voltam para o estoque.'}
+else if(o.k==='pag'){l.g='pag';l.txt='Pagamento de '+$(o.v)+' · '+o.nome;l.efeito='O valor volta a ser dívida.'}
+else if(o.k==='saldo'){l.g='pag';l.txt='Saldo anterior de '+$(o.v)+' · '+o.nome;l.efeito='Esse saldo sai da dívida.'}
+else if(o.k==='entrada'){l.g='est';l.txt='Entrada de '+o.q+' un. · '+o.nome;l.det='Validade '+mmaa(o.val)}
+else if(o.k==='saida'){l.g='est';l.txt='Saída de '+o.q+' un. ('+o.motivo+') · '+o.nome}
+else if(o.k==='edit'){l.g='est';l.txt='Correção do produto · '+o.nome;l.det=o.mud}
+else if(o.k==='delprod'){l.g='est';l.txt='Produto apagado · '+o.nome}
+else if(o.k==='cli')l.txt='Cliente cadastrada · '+o.nome;
+else if(o.k==='fone')l.txt='Telefone alterado · '+o.nome;
+else if(o.k==='delcli')l.txt='Cliente apagada · '+o.nome+(o.v>0?' (devia '+$(o.v)+')':'');
+else if(o.k==='desfaz')l.txt='Desfeito: '+o.nome;
+out.push(l)}
+for(const o of ops)if(o.k==='desfaz'){const l=out.find(x=>x.ref===o.id),alvo=out.find(x=>x.ref===o.ref);if(l&&alvo)l.cli=alvo.cli}
+return out.sort((a,b)=>b.t-a.t)}
+
+/* ---------- relatório e cópia ---------- */
+const resumo=c=>[c.n,anterior(c)?'Saldo do caderno: '+$(anterior(c)):'','Comprou: '+$(comprou(c)),'Pagou: '+$(pagou(c)),bal(c)<0?'Crédito: '+$(-bal(c)):'Deve: '+$(bal(c))].filter(Boolean);
+const extrato=c=>resumo(c).concat('',c.mov.map(m=>br(m.d)+' '+(m.t==='p'?'Pagamento':m.o)+': '+$(m.v))).join('\n');
+const geral=()=>{const t=S.cli.reduce((a,c)=>a+Math.max(0,bal(c)),0);return ordena(S.cli.filter(c=>bal(c)>0)).concat(ordena(S.cli.filter(c=>bal(c)<=0))).map(c=>resumo(c).join('\n')).join('\n\n')+'\n\nTOTAL A RECEBER: '+$(t)};
+function copiar(b,t){const falha=()=>{const a=document.createElement('textarea');a.value=t;b.after(a);a.select();b.textContent='Selecione o texto abaixo e copie'};try{navigator.clipboard.writeText(t).then(()=>b.textContent='✅ Copiado',falha)}catch(e){falha()}}
+
+const val=p=>{if(!p.l.length)return'<span class="mu">sem estoque</span>';const d=p.l.map(l=>l.val).sort()[0],n=days(d);return`<span class="${n<=90?'al':'mu'}">${n<0?'VENCIDO em':'vence'} ${mmaa(d)}</span>`};
+const az=(a,b)=>a.n.localeCompare(b.n,'pt-BR');
+const linhaProd=p=>`<button class="w" onclick="lido('${esc(p.c)}')"><span class="row"><span>${esc(p.n)}<br><span class="mu">${esc(p.m)}</span> · ${val(p)}</span><b>${stock(p)}</b></span></button>`;
+function armario(){const l=[...S.prod].sort(az),tem=l.filter(p=>stock(p)),acabou=l.filter(p=>!stock(p));
+return'<h2>No armário</h2>'+(tem.map(linhaProd).join('')||`<p class="mu">${l.length?'Armário vazio.':'Nada cadastrado ainda.'}</p>`)+(acabou.length?`<button class="w" onclick="this.nextElementSibling.hidden=!this.nextElementSibling.hidden">Acabou (${acabou.length}) ▾</button><div hidden>${acabou.map(linhaProd).join('')}</div>`:'')}
+let trava=0,ultimoToque='',horaToque=0;
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=b.getAttribute('onclick')||'',agora=Date.now();
+if(agora<trava||(/^(entrada|salvar|baixa|novaCli|salvarFone|saldoAnterior|vender|receber|desfazer|apagar)/.test(k)&&k===ultimoToque&&agora-horaToque<900)){e.preventDefault();e.stopPropagation();return}ultimoToque=k;horaToque=agora},true);
+function go(t){histCli=null;tela=t;sel=null;edit=false;msg='';if(t!=='vender')cart=[];render();scrollTo(0,0)}
+const verHist=id=>{go('hist');histCli=id;filtro='tudo';render()};
+const abre=id=>{sel=id;tela='cliente';msg='';render();scrollTo(0,0)};
+const filtros=(lista,atual,fn)=>`<div class="f">${lista.map(([k,n])=>`<button class="${atual===k?'sel':''}" aria-pressed="${atual===k}" onclick="${fn}='${k}';render()">${atual===k?'✓ ':''}${n}</button>`).join('')}</div>`;
+const cartao=c=>`<button class="w" onclick="abre('${esc(c.id)}')"><span style="display:block;text-align:left"><b>${esc(c.n)}</b><br><span class="mu">${ultimo(c)}</span><br>${situacao(c)}</span></button>`;
+function render(){if(!pronto){app.innerHTML='<p>Carregando…</p>';return}let h=msg?caixaAviso(msg,tipoMsg(msg)):'';
+const dev=S.cli.filter(c=>bal(c)>0),semDivida=S.cli.filter(c=>bal(c)<=0),total=dev.reduce((a,c)=>a+bal(c),0);
+if(tela==='home'){const venc=S.prod.filter(p=>p.l.some(l=>days(l.val)<=90));
+h+=`<h1>Armário e Fiado</h1><div class="mu">Versão de teste</div>
+<button class="big p" onclick="go('vender')">Vender</button><button class="big vd" onclick="go('receber')">Receber</button>
+<button class="w" onclick="go('hist')">📖 Histórico</button>
+<div class="card">A receber<h1>${$(total)}</h1></div>
+<h2>Vencidos ou vencendo em 90 dias</h2>${venc.map(p=>`<div class="card">${esc(p.n)}<br>${val(p)}</div>`).join('')||'<p class="mu">Nenhum.</p>'}<h2>Segurança</h2><button class="w" onclick="baixarCopia()">💾 Baixar cópia dos dados</button><button class="w" onclick="sair()">Sair da conta</button>`}
+if(tela==='vender'){h+=`<h1>Vender</h1>${clientes()}
+${formCli()}
+${cart.map((i,k)=>{const p=S.prod.find(x=>x.c===i.c);return`<div class="card row"><span>${i.q} × ${esc(p.n)}<br><input inputmode="decimal" aria-label="Preço de cada um" placeholder="Preço de cada" value="${dec(i.v)}" oninput="preco(${k},this.value)"></span><button onclick="cart.splice(${k},1);render()">Tirar</button></div>`}).join('')}
+<h2 id="tot">Total: ${$(soma())}</h2><button class="big p" onclick="vender(false)">Lançar no fiado</button><button class="w" onclick="vender(true)">Pagou na hora</button><h2>Adicionar produto</h2>${scan()}`}
+if(tela==='receber')h+=`<h1>Receber</h1>${clientes()}<input id="valor" inputmode="decimal" placeholder="Valor recebido, ex.: 30,00"><button class="big vd" onclick="receber()">Confirmar</button>`;
+if(tela==='estoque'){const p=S.prod.find(x=>x.c===sel);const un=S.prod.reduce((a,x)=>a+stock(x),0);h+=`<h1>Estoque: ${un} ${un===1?'unidade':'unidades'}</h1>`;
+if(sel&&edit&&p){h+=`<div class="card"><b>Editar produto</b><div class="mu">Código ${esc(sel)}</div><input id="xn" aria-label="Nome" value="${esc(p.n)}">${marcas('xm',p.m)}<div class="mu">Quanto pagou</div><input id="xc" inputmode="decimal" aria-label="Quanto pagou" value="${dec(p.custo)}"><div class="mu">Preço de venda</div><input id="xp" inputmode="decimal" aria-label="Preço de venda" value="${dec(p.v)}">
+${p.l.map((l,k)=>`<div class="mu">Quantidade e validade (0 apaga este lote)</div><input id="xq${k}" type="number" min="0" value="${l.q}" aria-label="Quantidade">${mesAno('xv'+k,l.val)}`).join('')}
+<button class="w p" onclick="salvar()">Salvar</button><button class="w" onclick="edit=false;msg='';render()">Cancelar</button></div>`}
+else if(sel){h+=`<div class="card"><b>${p?esc(p.n):'Produto novo'}</b><div class="mu">Código ${esc(sel)}${p?' · '+stock(p)+' un.'+(p.custo?' · pagou '+$(p.custo):'')+(p.v?' · vende '+$(p.v):''):''}</div>
+${p?p.l.map(l=>`<div class="mu">${l.q} un. com validade ${mmaa(l.val)}</div>`).join(''):`<input id="en" placeholder="Nome do produto">${marcas('em')}<input id="ec" inputmode="decimal" placeholder="Quanto pagou (opcional)"><input id="ep" inputmode="decimal" placeholder="Preço de venda (opcional)">`}
+${p?`<button class="w" onclick="edit=true;msg='';render()">✏️ Editar</button>`:''}<h2>Entrada</h2><input id="eq" type="number" min="1" value="1" aria-label="Quantidade"><div class="mu">Validade (mês e ano)</div>${mesAno('ev')}<button class="w p" onclick="entrada()">Registrar entrada</button>
+${p&&stock(p)?`<h2>Saída sem venda (1 un.)</h2><div class="g"><button onclick="baixa('usei')">Usei</button><button onclick="baixa('brinde')">Brinde</button><button onclick="baixa('venceu')">Venceu</button><button onclick="baixa('estragou')">Estragou</button></div>`:''}
+${p?botaoApagar('Apagar produto','O produto e o estoque dele serão apagados. Não dá para desfazer.','apagarProd'):''}<button class="w" onclick="go('estoque')">Voltar</button></div>`}
+else h+=scan()+armario()}
+if(tela==='clientes')h+=`<h1>Clientes</h1><button class="w p" onclick="go('relatorio')">📋 Relatório</button>
+${formCli()}
+<h2>Quem deve</h2>${filtros([['az','A–Z'],['tempo','Mais tempo sem pagar'],['valor','Deve mais']],ordem,'ordem')}${ordena(dev).map(cartao).join('')||'<p class="mu">Ninguém devendo.</p>'}
+<h2>Sem dívida</h2>${[...semDivida].sort((a,b)=>a.n.localeCompare(b.n,'pt-BR')).map(cartao).join('')||'<p class="mu">Nenhuma.</p>'}`;
+if(tela==='relatorio'){const card=c=>`<button class="w" onclick="abre('${esc(c.id)}')"><span style="display:block;text-align:left">${resumo(c).slice(0,-1).map((t,i)=>i?esc(t):'<b>'+esc(t)+'</b>').join('<br>')}<br>${situacao(c)}</span></button>`;
+h+=`<h1>Relatório</h1>${filtros([['az','A–Z'],['tempo','Mais tempo sem pagar'],['valor','Deve mais']],ordem,'ordem')}${ordena(dev).map(card).join('')}${semDivida.length?'<h2>Em dia</h2>'+ordena(semDivida).map(card).join(''):''}
+<div class="card">Total a receber<h1 class="dv">${$(total)}</h1></div><button class="w p" onclick="copiar(this,geral())">Copiar relatório</button>`}
+if(tela==='cliente'){const c=C(sel);if(!c){tela='clientes';return render()}const b=bal(c),txt=`Oi, ${c.n}! Tudo bem? Passando para lembrar que o seu saldo comigo está em ${$(b)}. Quando puder, me avise.`;
+h+=`<h1>${esc(c.n)}</h1><div class="card">${resumo(c).slice(1,-1).map(esc).join('<br>')}<h1>${situacao(c)}</h1></div>
+<button class="w vd" onclick="cid='${esc(c.id)}';go('receber')">Receber</button>
+<button class="w" onclick="copiar(this,extrato(C(sel)))">Copiar extrato</button>
+<button class="w" onclick="verHist('${esc(c.id)}')">📖 Histórico dela (inclusive erros)</button>
+${b>0?`<div class="card"><div id="txt">${esc(txt)}</div><div class="g"><button onclick="copiar(this,el('txt').textContent)">Copiar</button><a class="btn" target="_blank" rel="noopener" href="https://wa.me/${c.f?'55'+c.f:''}?text=${encodeURIComponent(txt)}">WhatsApp</a></div></div>`:''}
+<div class="card"><div class="mu">Telefone com DDD</div><input id="tel" type="tel" aria-label="Telefone com DDD" value="${esc(c.f||'')}"><button class="w" onclick="salvarFone()">Salvar telefone</button></div>
+${anterior(c)?'':'<div class="card"><div class="mu">Saldo anterior do caderno</div><input id="sa" inputmode="decimal" placeholder="Quanto já devia"><button class="w" onclick="saldoAnterior()">Lançar saldo anterior</button></div>'}
+<h2>Extrato</h2>${[...c.mov].reverse().map(m=>`<div class="card"><div class="row"><span>${br(m.d)}<br><span class="mu">${m.t==='c'?esc(m.o):'Pagamento'}</span></span><b class="${m.t==='p'?'ok':''}">${m.t==='p'?'−':'+'} ${$(m.v)}</b></div>${botaoDesfaz(m.ref,m.t==='p'?'O valor volta a ser dívida.':'A dívida sai do saldo.')}</div>`).join('')||'<p class="mu">Sem lançamentos.</p>'}
+${botaoApagar('Apagar cliente',(b>0?'Ela ainda deve '+$(b)+'. Se apagar, essa dívida se perde.':'O cadastro dela será apagado.')+' Não dá para desfazer.','apagarCli')}`}
+if(tela==='hist'){const dela=histCli&&C(histCli);const L=linhas().filter(l=>(!histCli||l.cli===histCli)&&(filtro==='tudo'||(filtro==='erro'?l.x:l.g===filtro)));
+h+=`<h1>Histórico${dela?' de '+esc(dela.n):''}</h1>${dela?`<button class="w" onclick="abre('${esc(histCli)}')">Voltar à ficha</button>`:''}${filtros(histCli?[['tudo','Tudo'],['venda','Vendas'],['pag','Pagamentos'],['erro','Erros desfeitos']]:[['tudo','Tudo'],['venda','Vendas'],['pag','Pagamentos'],['est','Estoque'],['erro','Erros desfeitos']],filtro,'filtro')}${L.slice(0,200).map(l=>`<div class="card"><div class="${l.x?'x':''}"><div class="mu">${br(iso(new Date(l.t)))}${l.semHora?'':' às '+hora(l.t)}</div>${esc(l.txt)}${l.det?'<br><span class="mu">'+esc(l.det)+'</span>':''}</div>${l.x?'<b class="dv">desfeito</b>':l.efeito?botaoDesfaz(l.ref,l.efeito):''}</div>`).join('')||'<p class="mu">Nada aqui ainda.</p>'}${L.length>200?'<p class="mu">Mostrando os 200 mais recentes.</p>':''}`}
+app.innerHTML=`<div class="mu" id="st" role="status">${status}</div>`+h;
+const on=tela==='cliente'||tela==='relatorio'?'clientes':tela==='hist'||tela==='vender'||tela==='receber'?'home':tela;
+nav.innerHTML=[['home','🏠','Início'],['estoque','📦','Estoque'],['clientes','👥','Clientes']].map(([t,i,n])=>`<button class="${on===t?'on':''}" onclick="go('${t}')"><span aria-hidden="true">${i}</span>${n}</button>`).join('')}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&col&&!el('conf')&&(tela==='home'||tela==='clientes'||tela==='hist')&&![...app.querySelectorAll('input')].some(i=>i.type!=='file'&&i.value))carregar()});
+/* ---------- entrada com o Google ---------- */
+const telaEntrar=aviso=>{pronto=false;nav.innerHTML='';app.innerHTML=`<h1>Armário e Fiado</h1>${aviso?`<p class="al">${esc(aviso)}</p>`:''}<button class="big p" onclick="entrar()">Entrar com o Google</button>`};
+function entrar(){const g=new firebase.auth.GoogleAuthProvider();g.setCustomParameters({prompt:'select_account'});firebase.auth().signInWithPopup(g).catch(()=>telaEntrar('Não consegui entrar. Verifique a internet e tente de novo.'))}
+function sair(){if(pendentes().length)return aviso('Há lançamentos ainda não enviados. Conecte à internet antes de sair.');
+confere('<b>Sair da conta neste celular?</b>','p',()=>{try{localStorage.removeItem(KEY2);localStorage.removeItem(RASC)}catch(e){}firebase.auth().signOut().then(()=>location.reload())})}
+function semAcesso(){const m=(firebase.auth().currentUser||{}).email||'';firebase.auth().signOut().then(()=>telaEntrar('O e-mail '+m+' não tem acesso a este app.'))}
+function baixarCopia(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({base,ops},null,1)],{type:'application/json'}));a.download='armario-e-fiado-'+hoje()+'.json';document.body.append(a);a.click();a.remove()}
+let entrou=false,recusado=false;
+app.innerHTML='<p>Carregando…</p>';
+firebase.auth().onAuthStateChanged(u=>{if(u){entrou=true;pronto=false;render();carregar()}else if(!entrou){telaEntrar('')}});
+</script>
+</body>
+</html>
