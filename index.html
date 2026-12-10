@@ -29,6 +29,7 @@ nav button{flex:1;border:0;border-radius:0;font-size:17px;padding:10px 4px 14px;
 .sel,nav button.on{background:var(--az);color:var(--azt);border-color:var(--az);font-weight:700}
 .vd{background:var(--vd);color:var(--vdt);border-color:var(--vd);font-weight:700}
 button:active,.btn:active{filter:brightness(.7);transform:scale(.97)}
+.faixa{background:var(--az);color:var(--azt);margin:-12px -12px 10px;padding:14px 12px;border-radius:13px 13px 0 0;overflow-wrap:anywhere}.faixa .mu{color:inherit}
 #av{position:fixed;left:10px;right:10px;bottom:calc(90px + env(safe-area-inset-bottom));z-index:5;max-width:620px;margin:auto;padding:16px;border-radius:14px;font-weight:700;box-shadow:0 4px 18px #0006}
 #av.bom{background:var(--vd);color:var(--vdt)}#av.ruim{background:#ffb347;color:#2b1600}
 #conf{position:fixed;inset:0;z-index:10;background:#000a;display:flex;align-items:center;justify-content:center;padding:14px;overflow:auto}#conf .card{width:100%;max-width:420px;max-height:100%;overflow:auto}
@@ -179,6 +180,7 @@ const campos={n,m:el('xm').value,v,custo};
 if(n!==p.n)mud.push('nome: '+p.n+' → '+n);if(campos.m!==p.m)mud.push('marca: '+campos.m);if(v!==(p.v||0))mud.push(`venda ${$(p.v||0)} → ${$(v)}`);if(custo!==(p.custo||0))mud.push(`pagou ${$(p.custo||0)} → ${$(custo)}`);
 if(mud.length)lanca({k:'edit',c:sel,nome:n,campos,deltas,mud:mud.join('; ')});edit=false;msg=mud.length?'Alterações salvas.':'Nada mudou.';render()}
 function baixa(m){const p=S.prod.find(x=>x.c===sel);if(!p||!stock(p))return;lanca({k:'saida',c:sel,q:1,motivo:m,nome:p.n});msg='Baixa de 1 unidade ('+m+').';render()}
+function baixaPede(m){const p=S.prod.find(x=>x.c===sel);if(!p||!stock(p))return;confere(`<h2>Tirar 1 unidade do estoque?</h2><p><b>${esc(p.n)}</b><br>Motivo: ${{usei:'Usei',brinde:'Brinde',venceu:'Venceu',estragou:'Estragou'}[m]}</p>`,'p',()=>baixa(m))}
 function apagarCli(){const c=C(sel);lanca({k:'delcli',cli:c.id,nome:c.n,v:bal(c)});cid='';go('clientes');msg='Cliente apagada.';render()}
 function apagarProd(){const p=S.prod.find(x=>x.c===sel);lanca({k:'delprod',c:p.c,nome:p.n});go('estoque');msg='Produto apagado.';render()}
 function desfazer(ref){if(desfeitos.has(ref))return;const h=linhas().find(l=>l.ref===ref);lanca({k:'desfaz',ref,nome:h?h.txt:''});msg='Lançamento desfeito.';render()}
@@ -237,13 +239,14 @@ ${cart.map((i,k)=>{const p=S.prod.find(x=>x.c===i.c);return`<div class="card row
 <h2 id="tot">Total: ${$(soma())}</h2><button class="big p" onclick="vender(false)">Lançar no fiado</button><button class="w" onclick="vender(true)">Pagou na hora</button><h2>Adicionar produto</h2>${scan()}`}
 if(tela==='receber')h+=`<h1>Receber</h1>${clientes()}<input id="valor" inputmode="decimal" placeholder="Valor recebido, ex.: 30,00"><button class="big vd" onclick="receber()">Confirmar</button>`;
 if(tela==='estoque'){const p=S.prod.find(x=>x.c===sel);const un=S.prod.reduce((a,x)=>a+stock(x),0);h+=`<h1>Estoque: ${un} ${un===1?'unidade':'unidades'}</h1>`;
-if(sel&&edit&&p){h+=`<div class="card"><b>Editar produto</b><div class="mu">Código ${esc(sel)}</div><input id="xn" aria-label="Nome" value="${esc(p.n)}">${marcas('xm',p.m)}<div class="mu">Quanto pagou</div><input id="xc" inputmode="decimal" aria-label="Quanto pagou" value="${dec(p.custo)}"><div class="mu">Preço de venda</div><input id="xp" inputmode="decimal" aria-label="Preço de venda" value="${dec(p.v)}">
+if(sel&&edit&&p){h+=`<div class="card"><div class="faixa"><b>Editando: ${esc(p.n)}</b><div class="mu">Código ${esc(sel)}</div></div><input id="xn" aria-label="Nome" value="${esc(p.n)}">${marcas('xm',p.m)}<div class="mu">Quanto pagou</div><input id="xc" inputmode="decimal" aria-label="Quanto pagou" value="${dec(p.custo)}"><div class="mu">Preço de venda</div><input id="xp" inputmode="decimal" aria-label="Preço de venda" value="${dec(p.v)}">
 ${p.l.map((l,k)=>`<div class="mu">Quantidade e validade (0 apaga este lote)</div><input id="xq${k}" type="number" min="0" value="${l.q}" aria-label="Quantidade">${mesAno('xv'+k,l.val)}`).join('')}
 <button class="w p" onclick="salvar()">Salvar</button><button class="w" onclick="edit=false;msg='';render()">Cancelar</button></div>`}
-else if(sel){h+=`<div class="card"><b>${p?esc(p.n):'Produto novo'}</b><div class="mu">Código ${esc(sel)}${p?' · '+stock(p)+' un.'+(p.custo?' · pagou '+$(p.custo):'')+(p.v?' · vende '+$(p.v):''):''}</div>
-${p?p.l.map(l=>`<div class="mu">${l.q} un. com validade ${mmaa(l.val)}</div>`).join(''):`<input id="en" placeholder="Nome do produto">${marcas('em')}<input id="ec" inputmode="decimal" placeholder="Quanto pagou (opcional)"><input id="ep" inputmode="decimal" placeholder="Preço de venda (opcional)">`}
+else if(sel){h+=`<div class="card"><div class="faixa"><b>${p?esc(p.n):'Produto novo'}</b><div class="mu">Código ${esc(sel)}${p?' · '+stock(p)+' un.'+(p.custo?' · pagou '+$(p.custo):'')+(p.v?' · vende '+$(p.v):''):''}</div>
+${p?p.l.map(l=>`<div class="mu">${l.q} un. com validade ${mmaa(l.val)}</div>`).join(''):''}</div>
+${p?'':`<input id="en" placeholder="Nome do produto">${marcas('em')}<input id="ec" inputmode="decimal" placeholder="Quanto pagou (opcional)"><input id="ep" inputmode="decimal" placeholder="Preço de venda (opcional)">`}
 ${p?`<button class="w" onclick="edit=true;msg='';render()">✏️ Editar</button>`:''}<h2>Entrada</h2><input id="eq" type="number" min="1" value="1" aria-label="Quantidade"><div class="mu">Validade (mês e ano)</div>${mesAno('ev')}<button class="w p" onclick="entrada()">Registrar entrada</button>
-${p&&stock(p)?`<h2>Saída sem venda (1 un.)</h2><div class="g"><button onclick="baixa('usei')">Usei</button><button onclick="baixa('brinde')">Brinde</button><button onclick="baixa('venceu')">Venceu</button><button onclick="baixa('estragou')">Estragou</button></div>`:''}
+${p&&stock(p)?`<h2>Saída sem venda (1 un.)</h2><div class="g"><button onclick="baixaPede('usei')">Usei</button><button onclick="baixaPede('brinde')">Brinde</button><button onclick="baixaPede('venceu')">Venceu</button><button onclick="baixaPede('estragou')">Estragou</button></div>`:''}
 ${p?botaoApagar('Apagar produto','O produto e o estoque dele serão apagados. Não dá para desfazer.','apagarProd'):''}<button class="w" onclick="go('estoque')">Voltar</button></div>`}
 else h+=scan()+armario()}
 if(tela==='clientes')h+=`<h1>Clientes</h1><button class="w p" onclick="go('relatorio')">📋 Relatório</button>
